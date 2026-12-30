@@ -1,6 +1,7 @@
 package com.brunosong.identityplatform.order.service.web.api;
 
 import com.brunosong.identityplatform.order.service.application.ports.in.OrderUseCase;
+import com.brunosong.identityplatform.order.service.domain.Order;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * 고객 본인의 주문 API.
@@ -56,9 +58,11 @@ public class MyOrderApiController {
     @GetMapping("/{orderId}")
     public ResponseEntity<OrderResponse> myOrder(@AuthenticationPrincipal Jwt token,
                                                  @PathVariable String orderId) {
-        return orders.findOwned(token.getSubject(), orderId)
-                .map(order -> ResponseEntity.ok(OrderResponse.of(order)))
-                .orElseGet(() -> ResponseEntity.notFound().build());
+        Optional<Order> order = orders.findOwned(token.getSubject(), orderId);
+        if (order.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok(OrderResponse.of(order.get()));
     }
 
     /**

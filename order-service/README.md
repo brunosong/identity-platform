@@ -94,9 +94,11 @@ order-service 는 `order-service` 칸만 읽는다.
 있다.** 그래서 조회 조건에 `sub` 를 함께 건다.
 
 ```java
-orders.findOwned(token.getSubject(), orderId)
-        .map(order -> ResponseEntity.ok(OrderResponse.of(order)))
-        .orElseGet(() -> ResponseEntity.notFound().build());
+Optional<Order> order = orders.findOwned(token.getSubject(), orderId);
+if (order.isEmpty()) {
+    return ResponseEntity.notFound().build();
+}
+return ResponseEntity.ok(OrderResponse.of(order.get()));
 ```
 
 주문번호만으로 찾는 길은 이 서비스 어디에도 없다. `OrderRepository` 에 그런 메서드를 두지

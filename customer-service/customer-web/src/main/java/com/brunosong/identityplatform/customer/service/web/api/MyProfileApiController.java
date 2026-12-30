@@ -1,6 +1,7 @@
 package com.brunosong.identityplatform.customer.service.web.api;
 
 import com.brunosong.identityplatform.customer.service.application.ports.in.CustomerProfileUseCase;
+import com.brunosong.identityplatform.customer.service.domain.CustomerProfile;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -14,6 +15,8 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.Optional;
 
 /**
  * 고객 본인의 프로필 API.
@@ -40,9 +43,11 @@ public class MyProfileApiController {
     /** 아직 프로필을 만들지 않았으면 404 다. 빈 프로필을 지어내 돌려주지 않는다. */
     @GetMapping
     public ResponseEntity<ProfileResponse> myProfile(@AuthenticationPrincipal Jwt token) {
-        return customerProfiles.find(token.getSubject())
-                .map(profile -> ResponseEntity.ok(ProfileResponse.of(profile)))
-                .orElseGet(() -> ResponseEntity.notFound().build());
+        Optional<CustomerProfile> profile = customerProfiles.find(token.getSubject());
+        if (profile.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok(ProfileResponse.of(profile.get()));
     }
 
     /**
