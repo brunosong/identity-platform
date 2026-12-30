@@ -47,9 +47,11 @@ public class PermissionSearchQueryAdapter implements PermissionSearchQuery {
         if (total == 0) {
             return PageResult.empty(pageQuery.page(), pageQuery.size());
         }
-        List<PermissionView> content = permissionRepository.searchPage(realm, pattern, ACTIVE,
-                        PageRequest.of(pageQuery.zeroBasedPage(), pageQuery.size(), DEFAULT_SORT))
-                .stream().map(PermissionViewMapper::toView).toList();
+
+        PageRequest pageRequest = PageRequest.of(pageQuery.zeroBasedPage(), pageQuery.size(), DEFAULT_SORT);
+        List<PermissionView> content = permissionRepository.searchPage(realm, pattern, ACTIVE, pageRequest).stream()
+                .map(PermissionViewMapper::toView)
+                .toList();
         return PageResult.of(content, total, pageQuery.page(), pageQuery.size());
     }
 

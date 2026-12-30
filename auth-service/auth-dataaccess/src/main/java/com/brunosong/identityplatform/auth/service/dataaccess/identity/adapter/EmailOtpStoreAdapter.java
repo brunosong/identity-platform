@@ -24,9 +24,7 @@ public class EmailOtpStoreAdapter implements EmailOtpStore {
     @Override
     @Transactional
     public EmailOtpChallenge save(EmailOtpChallenge challenge) {
-        EmailOtpJpaEntity e = challenge.getId() != null
-                ? repository.findById(challenge.getId()).orElseGet(EmailOtpJpaEntity::new)
-                : new EmailOtpJpaEntity();
+        EmailOtpJpaEntity e = entityFor(challenge);
         e.setEmail(challenge.getEmail());
         e.setCodeHash(challenge.getCodeHash());
         e.setExpiresAt(challenge.getExpiresAt());
@@ -58,6 +56,14 @@ public class EmailOtpStoreAdapter implements EmailOtpStore {
     @Transactional(readOnly = true)
     public Optional<Instant> findLatestCreatedAt(String email) {
         return repository.findFirstByEmailOrderByIdDesc(email).map(EmailOtpJpaEntity::getCreatedAt);
+    }
+
+    /** 저장돼 있으면 그 엔티티, 아니면 빈 엔티티. */
+    private EmailOtpJpaEntity entityFor(EmailOtpChallenge challenge) {
+        if (challenge.getId() == null) {
+            return new EmailOtpJpaEntity();
+        }
+        return repository.findById(challenge.getId()).orElseGet(EmailOtpJpaEntity::new);
     }
 
     private EmailOtpChallenge toDomain(EmailOtpJpaEntity e) {

@@ -46,10 +46,7 @@ public class RoleRepositoryAdapter implements RoleRepository {
     @Override
     @Transactional
     public Role save(Role role) {
-        AuthzRoleEntity entity = role.getRoleId() == null
-                ? new AuthzRoleEntity()
-                : roleRepository.findById(role.getRoleId())
-                        .orElseThrow(() -> AuthorizationNotFoundException.role(role.getRoleId()));
+        AuthzRoleEntity entity = entityFor(role);
         entity.setRealm(role.getRealm());
         entity.setRoleCode(role.getRoleCode());
         entity.setRoleName(role.getRoleName());
@@ -71,11 +68,21 @@ public class RoleRepositoryAdapter implements RoleRepository {
                 .orElseThrow(() -> AuthorizationNotFoundException.role(roleId));
         Set<AuthzPermissionEntity> permissions = new LinkedHashSet<>();
         for (Long permissionId : permissionIds) {
-            permissions.add(permissionRepository.findById(permissionId)
-                    .orElseThrow(() -> AuthorizationNotFoundException.permission(permissionId)));
+            AuthzPermissionEntity permission = permissionRepository.findById(permissionId)
+                    .orElseThrow(() -> AuthorizationNotFoundException.permission(permissionId));
+            permissions.add(permission);
         }
         role.setPermissions(permissions);
         roleRepository.save(role);
+    }
+
+    /** 새 것이면 빈 엔티티, 아니면 저장돼 있는 엔티티. */
+    private AuthzRoleEntity entityFor(Role role) {
+        if (role.getRoleId() == null) {
+            return new AuthzRoleEntity();
+        }
+        return roleRepository.findById(role.getRoleId())
+                .orElseThrow(() -> AuthorizationNotFoundException.role(role.getRoleId()));
     }
 
     private static Role toDomain(AuthzRoleEntity entity) {

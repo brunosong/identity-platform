@@ -39,10 +39,7 @@ public class PermissionRepositoryAdapter implements PermissionRepository {
     @Override
     @Transactional
     public Permission save(Permission permission) {
-        AuthzPermissionEntity entity = permission.getPermissionId() == null
-                ? new AuthzPermissionEntity()
-                : permissionRepository.findById(permission.getPermissionId())
-                        .orElseThrow(() -> AuthorizationNotFoundException.permission(permission.getPermissionId()));
+        AuthzPermissionEntity entity = entityFor(permission);
         entity.setRealm(permission.getRealm());
         entity.setServiceId(permission.getServiceId());
         entity.setPermissionCode(permission.getPermissionCode());
@@ -57,6 +54,15 @@ public class PermissionRepositoryAdapter implements PermissionRepository {
     @Transactional
     public void deleteById(Long permissionId) {
         permissionRepository.deleteById(permissionId);
+    }
+
+    /** 새 것이면 빈 엔티티, 아니면 저장돼 있는 엔티티. */
+    private AuthzPermissionEntity entityFor(Permission permission) {
+        if (permission.getPermissionId() == null) {
+            return new AuthzPermissionEntity();
+        }
+        return permissionRepository.findById(permission.getPermissionId())
+                .orElseThrow(() -> AuthorizationNotFoundException.permission(permission.getPermissionId()));
     }
 
     private static Permission toDomain(AuthzPermissionEntity entity) {
