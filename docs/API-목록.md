@@ -1,6 +1,6 @@
 # API 목록
 
-auth-service 가 받는 요청 전부. 2026-10-01 에 코드에서 뽑았다. 엔드포인트를 더하거나 바꾸면 이 표도 고친다.
+auth-service 가 받는 요청 전부. 2026-10-01 에 코드에서 뽑았고 2026-12-30 에 다시 맞춰 봤다. 엔드포인트를 더하거나 바꾸면 이 표도 고친다.
 
 ## 한눈에
 
@@ -73,7 +73,7 @@ Admin REST API 와 같은 자리). 직원(ADMIN)이나 고객(PORTAL) 토큰은 
 | GET | `/permissions/page` | `realm`, `keyword`, `page`, `size` | | 200 쪽 |
 | GET | `/permissions/categories` | `realm` | | 200 |
 | GET | `/permissions/{permissionId}` | | | 200, 없으면 404 |
-| POST | `/permissions` | `realm` | `serviceId`, `permissionCode`, `permissionName`, `category`, `description` | 201, 같은 코드면 409 |
+| POST | `/permissions` | `realm` | `serviceId`(비우면 토큰에 안 실린다), `permissionCode`, `permissionName`, `category`, `description` | 201, 같은 코드면 409 |
 | PUT | `/permissions/{permissionId}` | | `permissionName`, `category`, `description` | 200 |
 | DELETE | `/permissions/{permissionId}` | | | 204 |
 
@@ -155,8 +155,6 @@ local 프로파일에서만 뜬다. 로그인과 쿠키는 [운영 화면 로그
 
 ## 아직 없는 것
 
-- **서비스의 권한을 만드는 길.** `POST /permissions` 에 서비스(`service_id`)를 적을 칸이 없다. 이
-  API 로 만든 권한은 모두 어드민 콘솔 자신의 권한이 된다. 서비스의 권한은 시드로만 들어간다
 - **포털 계정을 관리자가 만드는 길.** `POST /api/admin/realms/{realm}/users` 의 대상은 admin 뿐이다
 - **realm 별 관리 권한.** `AUTHZ_MANAGE` 하나로 모든 realm 을 고친다. Keycloak 처럼 "이 관리자는 포털만" 같은
   권한(`{realm}-realm` 의 `manage-users` 등)은 아직 없다
