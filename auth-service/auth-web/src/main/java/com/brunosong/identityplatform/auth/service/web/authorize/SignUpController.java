@@ -58,15 +58,14 @@ public class SignUpController {
                                  HttpServletResponse response) {
         Realm resolved = authenticationRealm.requireSelfRegistration(realm, RegistrationMethod.EMAIL_OTP);
 
+        ModelAndView screen = RegistrationScreen.standalone(resolved, clientId, redirectUri);
         try {
             registrationSteps.sendCode(resolved, email, name);
         } catch (IllegalArgumentException e) {
             response.setStatus(HttpStatus.BAD_REQUEST.value());
-            return RegistrationScreen.refilled(RegistrationScreen.standalone(resolved, clientId, redirectUri),
-                    email, name, phoneNumber, e.getMessage());
+            return RegistrationScreen.refilled(screen, email, name, phoneNumber, e.getMessage());
         }
-        return RegistrationScreen.codeSent(RegistrationScreen.standalone(resolved, clientId, redirectUri),
-                email.trim(), name.trim(), phoneNumber, null);
+        return RegistrationScreen.codeSent(screen, email.trim(), name.trim(), phoneNumber, null);
     }
 
     /** 2단계. 가입하고 완료 화면을 보여준다. 로그인은 시키지 않는다. */
@@ -87,8 +86,8 @@ public class SignUpController {
             registered = registrationSteps.register(resolved, email, name, phoneNumber, code, password);
         } catch (IllegalArgumentException | AuthenticationFailedException e) {
             response.setStatus(HttpStatus.UNAUTHORIZED.value());
-            return RegistrationScreen.codeSent(RegistrationScreen.standalone(resolved, clientId, redirectUri),
-                    email, name, phoneNumber, e.getMessage());
+            ModelAndView screen = RegistrationScreen.standalone(resolved, clientId, redirectUri);
+            return RegistrationScreen.codeSent(screen, email, name, phoneNumber, e.getMessage());
         }
 
         return new ModelAndView("oauth/registered")

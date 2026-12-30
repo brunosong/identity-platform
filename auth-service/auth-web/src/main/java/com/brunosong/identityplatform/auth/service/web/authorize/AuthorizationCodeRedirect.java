@@ -12,8 +12,6 @@ import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.view.RedirectView;
 import org.springframework.web.util.UriComponentsBuilder;
 
-import java.util.function.UnaryOperator;
-
 /**
  * 사람이 확인된 뒤의 마무리 - 코드를 발급해 앱 주소로 돌려보낸다.
  *
@@ -34,8 +32,7 @@ class AuthorizationCodeRedirect {
         AuthorizationCode code = issueAuthorizationCode.issue(new IssueAuthorizationCodeCommand(
                 request, subject.realm(), subject.principalId()));
 
-        return new ModelAndView(redirectWith(request,
-                builder -> builder.queryParam("code", code.getCode())));
+        return new ModelAndView(redirectWith(request, "code", code.getCode()));
     }
 
     /**
@@ -52,8 +49,7 @@ class AuthorizationCodeRedirect {
      * 때문이다. 등록되지 않은 주소였다면 여기까지 오지 못한다.
      */
     ModelAndView loginRequired(AuthorizationRequest request) {
-        return new ModelAndView(redirectWith(request,
-                builder -> builder.queryParam("error", "login_required")));
+        return new ModelAndView(redirectWith(request, "error", "login_required"));
     }
 
     /**
@@ -67,10 +63,9 @@ class AuthorizationCodeRedirect {
      * <b>성공이든 실패든 함께 실어야 한다</b> - 실패에서 빠뜨리면 앱이 그 응답을 자기 것으로
      * 확인할 수 없다.
      */
-    private static RedirectView redirectWith(AuthorizationRequest request,
-                                             UnaryOperator<UriComponentsBuilder> outcome) {
-        UriComponentsBuilder location = outcome.apply(
-                UriComponentsBuilder.fromUriString(request.getRedirectUri()));
+    private static RedirectView redirectWith(AuthorizationRequest request, String name, String value) {
+        UriComponentsBuilder location = UriComponentsBuilder.fromUriString(request.getRedirectUri())
+                .queryParam(name, value);
         if (request.getState() != null) {
             location.queryParam("state", request.getState());
         }

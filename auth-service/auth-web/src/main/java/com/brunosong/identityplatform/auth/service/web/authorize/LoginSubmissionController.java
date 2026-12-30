@@ -65,14 +65,15 @@ public class LoginSubmissionController {
                               @RequestParam(required = false) String password,
                               HttpServletRequest httpRequest, HttpServletResponse response) {
         // 화면의 숨은 칸으로 온 값이라 다시 검증한다. 받아줄 수 없으면 AuthorizationErrorScreen 이 끝낸다.
-        AuthorizationRequest request = startAuthorization.start(params.toCommand(authenticationRealm.of(realm)));
+        Realm resolved = authenticationRealm.of(realm);
+        AuthorizationRequest request = startAuthorization.start(params.toCommand(resolved));
 
         AuthenticatedSubject subject;
         try {
             subject = establishAuthentication.withPassword(
-                    new PasswordAuthCommand(authenticationRealm.of(realm), loginId, password));
+                    new PasswordAuthCommand(resolved, loginId, password));
         } catch (AuthenticationFailedException e) {
-            return loginScreenWithError(realm, request, e.getMessage(), response);
+            return loginScreenWithError(resolved, request, e.getMessage(), response);
         }
 
         loginSessionStarter.start(subject, httpRequest, response);
@@ -81,12 +82,12 @@ public class LoginSubmissionController {
     }
 
     /** 로그인 화면을 다시 그린다. 인가 요청 값을 그대로 실어야 사람이 한 번 더 제출할 수 있다. */
-    private static ModelAndView loginScreenWithError(String realm, AuthorizationRequest request,
+    private static ModelAndView loginScreenWithError(Realm realm, AuthorizationRequest request,
                                                      String message, HttpServletResponse response) {
         response.setStatus(HttpStatus.UNAUTHORIZED.value());
         return new ModelAndView("oauth/login")
-                .addObject("realm", realm.toLowerCase())
-                .addObject("registrationOpen", Realm.valueOf(realm.toUpperCase()).allowsSelfRegistration())
+                .addObject("realm", realm.name().toLowerCase())
+                .addObject("registrationOpen", realm.allowsSelfRegistration())
                 .addObject("request", request)
                 .addObject("error", message);
     }

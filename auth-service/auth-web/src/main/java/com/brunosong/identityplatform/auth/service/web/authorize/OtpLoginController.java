@@ -52,7 +52,7 @@ public class OtpLoginController {
         requestEmailOtp.request(resolved, email);
 
         // 보냈든 아니든 같은 화면으로 답한다. 인증번호 칸이 열린 상태로 다시 그린다.
-        return otpScreen(realm, request, email, null);
+        return otpScreen(resolved, request, email, null);
     }
 
     /**
@@ -79,7 +79,7 @@ public class OtpLoginController {
         } catch (AuthenticationFailedException e) {
             // 틀렸다고 앱에 알리지 않는다. 인증번호 칸이 열린 채로 화면을 다시 그린다.
             response.setStatus(HttpStatus.UNAUTHORIZED.value());
-            return otpScreen(realm, request, email, e.getMessage());
+            return otpScreen(resolved, request, email, e.getMessage());
         }
 
         // 이 브라우저가 로그인했다는 사실을 남긴다. 다음 앱은 이 쿠키로 화면을 건너뛴다.
@@ -95,11 +95,11 @@ public class OtpLoginController {
      * <p>인가 요청 값을 그대로 실어야 사람이 한 번 더 제출할 수 있다. 이메일도 다시 싣는다.
      * 코드를 받아 적고 돌아왔는데 주소를 다시 치게 만들 이유가 없다.
      */
-    private static ModelAndView otpScreen(String realm, AuthorizationRequest request,
+    private static ModelAndView otpScreen(Realm realm, AuthorizationRequest request,
                                           String email, String error) {
         return new ModelAndView("oauth/login")
-                .addObject("realm", realm.toLowerCase())
-                .addObject("registrationOpen", Realm.valueOf(realm.toUpperCase()).allowsSelfRegistration())
+                .addObject("realm", realm.name().toLowerCase())
+                .addObject("registrationOpen", realm.allowsSelfRegistration())
                 .addObject("request", request)
                 .addObject("otpSent", true)
                 .addObject("email", email)

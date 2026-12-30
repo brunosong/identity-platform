@@ -58,7 +58,8 @@ public class RegistrationController {
     public ModelAndView screen(@PathVariable String realm,
                                AuthorizationParams params) {
         Realm resolved = requireAnyRegistration(realm);
-        return RegistrationScreen.withinAuthorization(resolved, startAuthorization.start(params.toCommand(resolved)));
+        AuthorizationRequest request = startAuthorization.start(params.toCommand(resolved));
+        return RegistrationScreen.withinAuthorization(resolved, request);
     }
 
     /**
@@ -76,15 +77,14 @@ public class RegistrationController {
         Realm resolved = authenticationRealm.requireSelfRegistration(realm, RegistrationMethod.EMAIL_OTP);
         AuthorizationRequest request = startAuthorization.start(params.toCommand(resolved));
 
+        ModelAndView screen = RegistrationScreen.withinAuthorization(resolved, request);
         try {
             registrationSteps.sendCode(resolved, email, name);
         } catch (IllegalArgumentException e) {
             response.setStatus(HttpStatus.BAD_REQUEST.value());
-            return RegistrationScreen.refilled(RegistrationScreen.withinAuthorization(resolved, request),
-                    email, name, phoneNumber, e.getMessage());
+            return RegistrationScreen.refilled(screen, email, name, phoneNumber, e.getMessage());
         }
-        return RegistrationScreen.codeSent(RegistrationScreen.withinAuthorization(resolved, request),
-                email.trim(), name.trim(), phoneNumber, null);
+        return RegistrationScreen.codeSent(screen, email.trim(), name.trim(), phoneNumber, null);
     }
 
     /**
@@ -112,8 +112,8 @@ public class RegistrationController {
             // 번호가 틀렸거나 비밀번호가 규칙에 맞지 않는다. 번호 칸이 열린 채로 다시 그린다.
             // 적어 둔 이름과 주소는 그대로 두고, 비밀번호는 다시 싣지 않는다.
             response.setStatus(HttpStatus.UNAUTHORIZED.value());
-            return RegistrationScreen.codeSent(RegistrationScreen.withinAuthorization(resolved, request),
-                    email, name, phoneNumber, e.getMessage());
+            ModelAndView screen = RegistrationScreen.withinAuthorization(resolved, request);
+            return RegistrationScreen.codeSent(screen, email, name, phoneNumber, e.getMessage());
         }
 
         return loggedIn(subject, request, httpRequest, response);

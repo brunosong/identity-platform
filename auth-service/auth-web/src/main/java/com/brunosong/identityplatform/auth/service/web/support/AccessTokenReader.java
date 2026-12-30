@@ -53,18 +53,17 @@ public class AccessTokenReader {
      * (운영 화면의 로그인 확인).
      */
     public Optional<Claims> read(Realm realm, String token) {
-        return parse(realm, token);
-    }
-
-    private Optional<Claims> parse(Realm realm, String token) {
         if (token == null || token.isBlank()) {
             return Optional.empty();
         }
         try {
-            return Optional.of(Jwts.parser()
+            Claims claims = Jwts.parser()
                     .verifyWith(signingKeys.of(realm).publicKey())
                     .requireIssuer(issuers.of(realm))
-                    .build().parseSignedClaims(token).getPayload());
+                    .build()
+                    .parseSignedClaims(token)
+                    .getPayload();
+            return Optional.of(claims);
         } catch (JwtException | IllegalArgumentException e) {
             return Optional.empty();
         }

@@ -21,11 +21,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
-import java.util.stream.Collectors;
 
 /**
  * 역할을 보고 새로 만드는 운영 화면.
@@ -98,15 +98,18 @@ public class RoleConsoleController {
 
     /** 서비스 이름 순. 서비스가 없는 권한은 토큰에 실리지 않으니 따로 맨 뒤에 둔다(키는 빈 문자열). */
     private static Map<String, List<RolePermissionView>> groupByService(List<RolePermissionView> permissions) {
-        List<RolePermissionView> withService = permissions.stream()
-                .filter(permission -> permission.serviceId() != null)
-                .toList();
-        List<RolePermissionView> withoutService = permissions.stream()
-                .filter(permission -> permission.serviceId() == null)
-                .toList();
+        Map<String, List<RolePermissionView>> sortedByService = new TreeMap<>();
+        List<RolePermissionView> withoutService = new ArrayList<>();
+        for (RolePermissionView permission : permissions) {
+            if (permission.serviceId() == null) {
+                withoutService.add(permission);
+                continue;
+            }
+            sortedByService.computeIfAbsent(permission.serviceId(), serviceId -> new ArrayList<>()).add(permission);
+        }
 
-        Map<String, List<RolePermissionView>> grouped = new LinkedHashMap<>(
-                new TreeMap<>(withService.stream().collect(Collectors.groupingBy(RolePermissionView::serviceId))));
+        // 서비스가 없는 묶음을 맨 뒤에 붙이려고, 넣은 순서를 지키는 맵으로 옮긴다.
+        Map<String, List<RolePermissionView>> grouped = new LinkedHashMap<>(sortedByService);
         if (!withoutService.isEmpty()) {
             grouped.put("", withoutService);
         }

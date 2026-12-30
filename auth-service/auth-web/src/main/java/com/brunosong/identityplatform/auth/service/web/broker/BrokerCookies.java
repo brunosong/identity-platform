@@ -43,10 +43,12 @@ class BrokerCookies {
     }
 
     void put(HttpServletRequest request, HttpServletResponse response, Trip trip) {
-        add(request, response, STATE, trip.state(), TTL);
         // 질의 문자열에는 쿠키 값에 쓸 수 없는 글자가 섞일 수 있다. base64url 로 감싼다.
-        add(request, response, RESUME, Base64.getUrlEncoder().withoutPadding()
-                .encodeToString(trip.resumeQuery().getBytes(StandardCharsets.UTF_8)), TTL);
+        byte[] resumeQuery = trip.resumeQuery().getBytes(StandardCharsets.UTF_8);
+        String resume = Base64.getUrlEncoder().withoutPadding().encodeToString(resumeQuery);
+
+        add(request, response, STATE, trip.state(), TTL);
+        add(request, response, RESUME, resume, TTL);
     }
 
     /**
@@ -62,8 +64,8 @@ class BrokerCookies {
         if (state.isEmpty() || resume.isEmpty()) {
             return Optional.empty();
         }
-        return Optional.of(new Trip(state.get(),
-                new String(Base64.getUrlDecoder().decode(resume.get()), StandardCharsets.UTF_8)));
+        String resumeQuery = new String(Base64.getUrlDecoder().decode(resume.get()), StandardCharsets.UTF_8);
+        return Optional.of(new Trip(state.get(), resumeQuery));
     }
 
     private static void add(HttpServletRequest request, HttpServletResponse response, String name, String value,

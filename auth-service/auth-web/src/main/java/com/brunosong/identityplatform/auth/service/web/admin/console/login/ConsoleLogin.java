@@ -152,14 +152,21 @@ public class ConsoleLogin {
             throw new ConsoleLoginException("로그인을 시작한 요청과 돌아온 응답이 맞지 않습니다.");
         }
 
-        TokenPair tokens = exchangeAuthorizationCode.exchange(new ExchangeAuthorizationCodeCommand(
-                Realm.MASTER, code, CLIENT_ID, redirectUri(), login.verifier(), null)).authentication().tokens();
+        ExchangeAuthorizationCodeCommand command = new ExchangeAuthorizationCodeCommand(
+                Realm.MASTER, code, CLIENT_ID, redirectUri(), login.verifier(), null);
+        TokenPair tokens = exchangeAuthorizationCode.exchange(command).authentication().tokens();
         cookies.putTokens(request, response, tokens);
 
-        // 돌아갈 주소는 쿠키에서 왔다. 이 서버 밖으로 내보내는 데 쓰이지 않게 한다. "//" 로 시작하면
-        // 브라우저는 다른 호스트로 읽는다.
-        String returnTo = login.returnTo();
-        return returnTo.startsWith("/") && !returnTo.startsWith("//") ? returnTo : DEFAULT_PAGE;
+        // 돌아갈 주소는 쿠키에서 왔다. 이 서버 밖으로 내보내는 데 쓰이지 않게 한다.
+        if (!isPathOnThisServer(login.returnTo())) {
+            return DEFAULT_PAGE;
+        }
+        return login.returnTo();
+    }
+
+    /** "//" 로 시작하면 브라우저는 다른 호스트로 읽는다. */
+    private static boolean isPathOnThisServer(String url) {
+        return url.startsWith("/") && !url.startsWith("//");
     }
 
     /**
