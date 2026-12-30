@@ -2,30 +2,27 @@
 
 MSA 에서 인증·인가를 어떻게 나누는지 직접 만들어보는 샘플.
 
-- **auth-service** — 로그인시키고 토큰을 발급한다. 공개키를 JWKS 로 내보낸다
-- **customer-service** — 그 토큰을 **auth 에 묻지 않고** 스스로 검증해 쓰는 소비 서비스
-- **order-service** — 같은 realm 의 **두 번째** 소비 서비스. 서비스가 둘이 되고 나서야 보이는 것들
-- **frontends** — 브라우저에서 실제로 눌러보는 화면
+- **auth-service**: 로그인시키고 토큰을 발급한다. 공개키를 JWKS 로 내보낸다
+- **customer-service**: 그 토큰을 auth 에 묻지 않고 스스로 검증해 쓰는 소비 서비스
+- **order-service**: 같은 realm 의 두 번째 소비 서비스. 서비스가 둘이 되고 나서야 보이는 것들
+- **frontends**: 브라우저에서 실제로 눌러보는 화면
+
+**오랜만이라면 [다시 시작하기](docs/다시-시작하기.md)부터 읽는다.** 전체 그림, 헷갈리는 말, 손으로 한 바퀴
+돌려 보는 순서가 있다. 이 문서는 띄우는 법을 다룬다.
 
 두 realm(**ADMIN** / **PORTAL**)이 한 auth 를 공유하되 서로의 영역에는 들어가지 못한다.
 그 격리가 어떻게 지켜지는지가 이 저장소의 주제다. auth 를 운영하는 관리자를 위한 **MASTER** realm 이
 따로 있다(Keycloak 의 master 와 같은 자리, [운영 화면 로그인](docs/운영-화면-로그인.md)).
 
-> **토큰은 신원에 역할과 권한을 더해 싣는다.** 신원은 realm(`iss`, 서명키가 가른다) / 시스템(`aud`) /
-> 주체(`sub`) 셋이다. 그 위에 Keycloak 과 같은 모양으로 역할(`realm_access.roles`)과 서비스별 권한
-> (`resource_access.<서비스>.roles`)을 싣는다. 서비스는 auth 에 묻지 않고 자기 칸의 권한만 읽어
-> `hasAuthority` 로 판정한다. 권한을 바꾸면 다음 발급부터 실린다.
-> **`aud` 는 시스템이지 서비스가 아니라서** 서비스를 늘려도 `aud` 는 그대로다. 대신 `resource_access` 에
-> 서비스마다 칸이 하나씩 는다. [토큰](docs/토큰-흐름.md), [권한](docs/권한-관리.md)
->
-> **realm 이 유일한 파티션 키다.** 신원·자격증명·역할·권한이 전부 이 값으로 나뉜다.
-> 전에는 identity 쪽이 `SubjectType`(EMPLOYEE/CUSTOMER)으로, authz 쪽이 realm 으로 나뉘었는데
-> 두 값은 끝까지 1:1 이었다 — 같은 분할선에 이름이 둘이었을 뿐이라 하나로 모았다.
-> Keycloak 도 `USER_ENTITY.REALM_ID` 하나로 간다.
->
-> **기본값은 거부다.** 서비스는 모든 요청에 로그인을 요구하고(`anyRequest().authenticated()`), URL 규칙을
-> 붙일 때도 규칙 없는 경로는 거부한다. 잊었을 때의 결과가 "막힌다" 여야지 "열린다" 여서는 안 되기 때문이다.
-> [자세히](docs/권한-관리.md)
+알고 시작하면 좋은 것 셋이다.
+
+- **토큰에 신원과 권한이 함께 실린다.** 누가 발급했나(`iss`), 어느 시스템이 받나(`aud`), 누구인가(`sub`)에
+  역할(`realm_access`)과 서비스별 권한(`resource_access`)을 더한다. 서비스는 자기 칸의 권한만 읽는다.
+  [토큰 흐름](docs/토큰-흐름.md)
+- **realm 이 유일한 파티션 키다.** 신원, 자격증명, 역할, 권한이 전부 이 값으로 나뉜다.
+  [realm, 두 영역](docs/realm-두-영역.md)
+- **기본값은 거부다.** 소비 서비스는 규칙을 적지 않은 경로를 막는다(`denyAll`). 잊었을 때의 결과가
+  "막힌다" 여야지 "열린다" 여서는 안 된다. [권한 관리](docs/권한-관리.md)
 
 ---
 
@@ -36,11 +33,13 @@ MSA 에서 인증·인가를 어떻게 나누는지 직접 만들어보는 샘�
 | auth 데이터베이스 | `localhost:55432` | DB `identity` |
 | customer 데이터베이스 | `localhost:55433` | DB `customer` |
 | order 데이터베이스 | `localhost:55434` | DB `orders` |
-| auth-service | `localhost:8080` | |
+| auth-service | `localhost:8080` | 주소창에 치면 운영 화면(MASTER 로그인) |
 | customer-service | `localhost:8081` | |
 | order-service | `localhost:8082` | |
 | 고객 포털 | `localhost:5173` | Vite + React |
-| 직원 관리자 | `localhost:5174` | Vite + React |
+| 직원 관리자(백오피스) | `localhost:5174` | Vite + React |
+| 포털 (Keycloak) | `localhost:5175` | 비교용. Keycloak 이 따로 있어야 한다 |
+| 쇼핑몰 | `localhost:5176` | 순수 HTML/JS |
 
 > **8080 이 이미 쓰이고 있다면** 아래 "포트가 겹칠 때" 를 보라. 흔한 상황이고, 바꿔야 할 곳이 몇 군데 있다.
 
@@ -73,7 +72,7 @@ order-pg      Up 11 seconds (healthy)   0.0.0.0:55434->5432/tcp
 스키마로 다시 묶여서, 테이블 하나 바꾸려면 남의 배포를 기다려야 한다.
 
 대가도 있다. `customer_profile.customer_id` 는 auth 의 `identity_principal` 을 가리키지만
-**외래키를 걸 수 없다** — 다른 데이터베이스이기 때문이다. 서비스를 나눈다는 것은 참조 무결성을
+**외래키를 걸 수 없다.** 다른 데이터베이스이기 때문이다. 서비스를 나눈다는 것은 참조 무결성을
 DB 에 맡기지 못하게 된다는 뜻이기도 하다. 그래서 "서명된 토큰이 가리키는 주체" 를 믿는다.
 
 ### 접속 정보
@@ -97,7 +96,7 @@ docker exec -it auth-pg psql -U identity -d identity
 \dt
 
 # 예: 심어둔 개발용 계정과 역할
-select subject_type, subject_id, status from identity_principal;
+select realm, subject_id, status from identity_principal;
 select realm, role_code, role_name from authz_role;
 select * from flyway_schema_history;      -- 어떤 마이그레이션이 적용됐나
 
@@ -124,7 +123,7 @@ docker compose up -d
 ```
 
 > `-v` 없이 `down` 하면 **데이터가 남는다.** 그 상태로 이미 적용된 마이그레이션 파일을 고치면
-> Flyway 가 체크섬 불일치로 부팅을 막는다 — 나간 마이그레이션은 고치지 말고 새로 추가하라는 뜻이다.
+> Flyway 가 체크섬 불일치로 부팅을 막는다. 나간 마이그레이션은 고치지 말고 새로 추가하라는 뜻이다.
 
 ### 내리기
 
@@ -161,6 +160,10 @@ docker run -d --rm --name order-pg \
 ./mvnw install -DskipTests
 ```
 
+> **`application-local.yml` 이 서비스마다 있어야 한다.** 구글 시크릿이 들어 있어 저장소에 올리지 않는다.
+> auth 의 파일에는 realm 셋(MASTER, ADMIN, PORTAL)의 RSA 키, 시드 경로, CORS 출처가 있고, 소비 서비스의
+> 파일에는 CORS 출처가 있다. 다른 컴퓨터에서 새로 클론했다면 이 셋을 옮겨 와야 뜬다.
+
 **auth-service** (터미널 1)
 
 ```bash
@@ -175,12 +178,14 @@ java -jar target/auth-bootstrap-0.0.1-SNAPSHOT.jar
 ```
 Migrating schema "public" to version "1 - baseline schema"
 ...
-Migrating schema "public" to version "8 - oauth client name"
+Migrating schema "public" to version "11 - drop authz revision"
 Migrating schema "public" to version "9000 - local seed authz"
-Migrating schema "public" to version "9001 - local seed employee"
-Migrating schema "public" to version "9002 - local seed oauth client"
+...
+Migrating schema "public" to version "9006 - local seed profile write"
 Started AuthServiceApplication
 ```
+
+전에 띄운 DB 가 남아 있으면 이미 적용된 것은 건너뛰고 새 것만 나온다.
 
 **customer-service** (터미널 2)
 
@@ -203,7 +208,7 @@ java -jar target/order-bootstrap-0.0.1-SNAPSHOT.jar
 ```
 
 > auth-service 보다 먼저 떠도 된다. 공개키는 첫 검증 때 받아온다. 그동안 들어온 요청은
-> 검증에 실패해 401 이 된다 — 열린 채로 남지 않는 것이 중요하다.
+> 검증에 실패해 401 이 된다. 열린 채로 남지 않는 것이 중요하다.
 
 > 두 소비 서비스가 **같은 발급자**와 **같은 `aud`**(`shop`)를 본다. `aud` 는 서비스가 아니라
 > **시스템**이라서, 고객은 한 번 로그인하고 그 토큰 하나로 둘 다 쓴다. 서비스를 하나 더 붙여도
@@ -213,7 +218,7 @@ java -jar target/order-bootstrap-0.0.1-SNAPSHOT.jar
 
 ## 3. 프론트엔드 띄우기
 
-고객 포털과 직원 관리자, 둘 다 같은 방식이다.
+고객 포털과 직원 관리자는 같은 방식이고, 쇼핑몰은 빌드가 없어 정적 서버로 띄운다.
 
 ```bash
 cd frontends/portal
@@ -227,10 +232,12 @@ npm install        # 처음 한 번
 npm run dev        # → http://localhost:5174
 ```
 
-**두 창을 나란히 띄워놓고 보는 것을 권한다.** 같은 auth-service 를 상대하는데 서로의 realm 에는
-들어가지 못하는 것이 이 저장소의 주제다.
+```bash
+cd frontends/shop
+python -m http.server 5176    # → http://localhost:5176
+```
 
-자세한 내용은 [`frontends/README.md`](frontends/README.md).
+무엇을 눌러 볼지는 [`frontends/README.md`](frontends/README.md) 에 있다.
 
 ---
 
@@ -239,12 +246,12 @@ npm run dev        # → http://localhost:5174
 `8080` 은 흔히 다른 앱이 쓰고 있다. auth 를 옮기면 **따라서 바꿔야 할 곳이 셋**이다.
 
 ```bash
-# ① auth-service — 뜨는 포트와 토큰에 실릴 발급자(iss)를 같이 옮긴다
+# ① auth-service: 뜨는 포트와 토큰에 실릴 발급자(iss)를 같이 옮긴다
 SERVER_PORT=8090 TOKEN_ISSUER=http://localhost:8090 \
 DB_URL=jdbc:postgresql://localhost:55432/identity SPRING_PROFILES_ACTIVE=local \
 java -jar target/auth-bootstrap-0.0.1-SNAPSHOT.jar
 
-# ② 소비 서비스 — 상대할 발급자 (realm 이 이름 안에 있고, 공개키 주소도 여기서 유도된다)
+# ② 소비 서비스: 상대할 발급자 (realm 이 이름 안에 있고, 공개키 주소도 여기서 유도된다)
 #    두 서비스가 같은 값을 본다. 둘 중 하나만 바꾸면 그쪽만 401 이 된다.
 AUTH_ISSUER=http://localhost:8090/realms/portal \
 DB_URL=jdbc:postgresql://localhost:55433/customer \
@@ -257,16 +264,19 @@ DB_USERNAME=orders DB_PASSWORD=orders SPRING_PROFILES_ACTIVE=local \
 java -jar target/order-bootstrap-0.0.1-SNAPSHOT.jar
 ```
 
-**③ 프론트엔드** — 화면 오른쪽 아래 **"연결 대상"** 에서 바꾸거나,
+**③ 프론트엔드.** 화면 오른쪽 아래 **"연결 대상"** 에서 바꾸거나,
 `frontends/portal/.env.local` 과 `frontends/backoffice/.env.local` 에:
 
 ```
 VITE_AUTH_BASE_URL=http://localhost:8090
 ```
 
-> 하나라도 빠뜨리면 조용히 401 이 된다. 특히 `TOKEN_ISSUER` 와 `AUTH_ISSUER` 는 **짝**이다 —
-> auth 가 토큰에 적는 발급자와 customer-service 가 기대하는 발급자가 같아야 한다. 문자열 그대로
+> 하나라도 빠뜨리면 조용히 401 이 된다. 특히 `TOKEN_ISSUER` 와 `AUTH_ISSUER` 는 **짝**이다.
+> auth 가 토큰에 적는 발급자와 소비 서비스가 기대하는 발급자가 같아야 한다. 문자열 그대로
 > 비교되므로 `http://localhost:8080` 과 `http://localhost:8090` 은 다른 발급자다.
+>
+> 운영 화면은 옮긴 포트로 로그인되지 않는다. 돌아갈 주소가 시드(V9003, V9004)에 `localhost:8080` 으로
+> 등록돼 있다. 구글 로그인도 콘솔에 등록한 주소가 달라져 막힌다.
 
 무엇이 8080 을 쓰고 있는지 확인하려면:
 
@@ -323,8 +333,9 @@ docker compose down -v    # 깨끗하게
 
 | | |
 |---|---|
+| [`docs/다시-시작하기.md`](docs/다시-시작하기.md) | 전체 그림과 읽는 순서 |
+| [`docs/README.md`](docs/README.md) | 기능별 문서 색인 |
 | [`frontends/README.md`](frontends/README.md) | 화면에서 눌러볼 것 |
-| [`docs/토큰-흐름.md`](docs/토큰-흐름.md) | **로그인 요청이 토큰이 되고 401/403 으로 갈리기까지 전 구간** |
-| [`customer-service/README.md`](customer-service/README.md) | **소비 서비스가 토큰을 검증하는 법** |
-| [`order-service/README.md`](order-service/README.md) | **서비스가 둘이 되면 달라지는 것**: 통합 로그인, 소유권, 역할 분리 |
-| [`auth-service/auth-client/README.md`](auth-service/auth-client/README.md) | 다른 서비스가 쓰는 검증 라이브러리 |
+| [`customer-service/README.md`](customer-service/README.md) | 소비 서비스가 토큰을 검증하는 법 |
+| [`order-service/README.md`](order-service/README.md) | 서비스가 둘이 되면 달라지는 것: 토큰 하나로 두 서비스, 소유권, 서비스별 권한 |
+| [`auth-service/auth-client/README.md`](auth-service/auth-client/README.md) | 토큰 검증을 직접 만들면 무엇을 해야 하나 (지금은 테스트만 쓴다) |

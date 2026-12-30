@@ -4,7 +4,7 @@
 **서비스가 둘이 되고 나서야 보이는 것들**을 드러내려는 것이다.
 
 customer-service 와 같은 레이어 구조, 같은 발급자, 같은 로그인으로 받은 같은 토큰을 쓴다.
-그 서비스를 먼저 읽고 오면 여기서는 다른 점만 보면 된다.
+[customer-service](../customer-service/README.md) 를 먼저 읽고 오면 여기서는 다른 점만 보면 된다.
 
 ## customer-service 와 무엇이 다른가
 
@@ -39,9 +39,9 @@ spring.security.oauth2.resourceserver.jwt.audiences: shop
 {
   "iss": "http://localhost:8080/realms/portal",
   "aud": ["shop"],
-  "sub": "cust-...",
+  "sub": "2f231b51-...",
   "resource_access": {
-    "customer-service": { "roles": ["PROFILE_READ"] },
+    "customer-service": { "roles": ["PROFILE_READ", "PROFILE_WRITE"] },
     "order-service":    { "roles": ["ORDER_READ", "ORDER_WRITE"] }
   }
 }
@@ -60,60 +60,23 @@ order-service 는 `order-service` 칸만 읽는다.
 |---|---|---|---|
 | realm | `PORTAL` | `iss` (서명키가 가른다) | 바뀐다 (키페어) |
 | 시스템 | `shop` | `aud` **단일값** | 바뀐다 |
-| 서비스 | `customer-service`, `order-service` | **토큰에 없다** | **안 바뀐다** |
-| 앱 | `portal` | 토큰에 없다 | **auth 는 앱을 모른다** |
+| 서비스 | `customer-service`, `order-service` | `resource_access` 의 칸 | **안 바뀐다** (DB 한 줄) |
+| 앱 | `portal-17kqqi85h2ks` | access 에는 없다. `id_token` 의 `aud` | **안 바뀐다** (`oauth_client` 에 등록) |
 
-**시스템은 마이크로서비스의 집합이다.** 그 안에 서비스가 몇 개인지는 토큰도 앱도 모르고
-DB(`authz_service`)만 안다.
-
-realm 과 시스템이 1:1 이라 **auth 는 앱이 누구인지 묻지 않는다.** 한때 로그인 요청이 `clientId` 를
-보내고 그 앱이 속한 시스템을 골랐는데, realm 이 경로에 있으니 새 정보가 없었다. 한 realm 에
-시스템이 둘 이상 필요해지면 그때 고를 값을 다시 들인다.
+**시스템은 마이크로서비스의 집합이다.** 앱은 시스템을 고르지 않는다. realm 과 시스템이 1:1 이라
+로그인 경로의 realm 이 시스템까지 정한다.
 
 ### 왜 aud 에 서비스를 적으면 안 되나
 
-처음에는 `aud: customer-service,order-service` 로 나열했다. 그때 두 가지가 아팠다.
-
-**하나.** 서비스를 하나 붙일 때마다 **auth 를 재배포**해야 했다. 내부 분해가 토큰에 새어나가서,
-포털 앱의 설정이 "뒤에 마이크로서비스가 몇 개인지" 를 알아야 했다.
-
-**둘.** **이미 발급된 access 토큰에는 새 서비스가 없다.** order-service 를 띄워도 기존 로그인
-사용자는 그 토큰이 만료돼 재발급될 때까지(기본 2시간) 새 서비스에 닿지 못했다. 재발급은
-`issue()` 를 다시 타므로 다시 로그인할 필요까지는 없지만, 배포 직후 최대 2시간의 창이 생긴다.
-
-지금은 `aud` 가 `shop` 으로 고정이라 둘 다 없다. 서비스를 붙이는 일은 DB 에 한 줄이다.
-
-```sql
-INSERT INTO authz_service (service_id, realm, system_id, service_name, ...)
-VALUES ('order-service', 'PORTAL', 'shop', 'Order service', ...);
-```
+서비스를 하나 붙일 때마다 auth 를 재배포해야 하고, 이미 나간 토큰은 새 서비스에 닿지 못한다. 처음에
+그렇게 했다가 `shop` 하나로 바꿨다. 지금은 서비스를 붙이는 일이 `authz_service` 에 한 줄이다. 시스템을
+여럿 나열하지 않는 이유까지 [토큰 흐름](../docs/토큰-흐름.md)에 있다.
 
 ### 그래도 aud 를 버리지는 않는다
 
 `aud` 가 아예 없으면 발급자만 맞는 토큰이 realm 의 **모든 것**에 통한다. 침해된 한 곳으로 들어온
 토큰을 다른 곳에 그대로 재생할 수 있고, 늘수록 **가장 약한 하나가 realm 전체의 보안 수준**이 된다.
 경계는 그대로 두고 그 눈금만 서비스에서 시스템으로 옮긴 것이다.
-
-### 시스템을 여럿 적지 않는다
-
-realm 하나에 시스템이 여럿일 수 있다. 하지만 **토큰 하나는 시스템 하나를 향한다.**
-`aud: shop,loyalty` 같은 것을 쓰지 않는다.
-
-통합 로그인은 **세션**이 맡는 일이다. 표준 흐름은 이렇다.
-
-```
-시스템 A 로 로그인  ->  auth 세션 생김  ->  A 용 토큰 (aud=A)
-시스템 B 로 이동    ->  세션이 이미 있음 ->  화면 없이 B 용 토큰 (aud=B)
-```
-
-사용자 눈에는 로그인 한 번이고 토큰은 둘이다. OIDC 도 Keycloak 도 이렇게 돈다.
-
-aud 에 나열하면 방금 고친 문제가 한 층 위에서 그대로 재현된다. 시스템을 늘릴 때 설정을 고쳐야
-하고 기존 토큰은 새 시스템에 닿지 못한다. 거기에 시스템 경계까지 잃는다. 시스템은 보통 팀도
-배포 주기도 다른데, `loyalty` 가 뚫리면 거기 들어온 토큰이 `shop` 에 그대로 통하게 된다.
-
-> 두 번째 시스템이 실제로 생기면 refresh 로 다른 시스템용 access 를 받는 경로를 연다.
-> 지금 미리 만들지 않았다.
 
 ### 설정을 빠뜨리면 부팅에서 죽는다
 
@@ -273,27 +236,28 @@ print(json.dumps(json.loads(base64.urlsafe_b64decode(p)), indent=2))
   "type": "access",
   "realm_access": { "roles": ["CUSTOMER"] },
   "resource_access": {
-    "customer-service": { "roles": ["PROFILE_READ"] },
+    "customer-service": { "roles": ["PROFILE_READ", "PROFILE_WRITE"] },
     "order-service":    { "roles": ["ORDER_READ", "ORDER_WRITE"] }
   },
   "iat": 1789476440,
-  "exp": 1789483640
+  "exp": 1789476500
 }
 ```
 
 `aud` 가 `shop` 하나라서 이 토큰이 두 서비스에 통하고, 서비스가 하나 더 붙어도 `aud` 는 그대로다.
 각 서비스는 `resource_access` 의 자기 칸으로 판정한다.
 
-그 토큰 하나로 두 서비스를 부른다.
+그 토큰 하나로 두 서비스를 부른다. access 는 1분짜리이고 서비스는 60초를 더 받아 준다. 읽다가 401 이
+나오면 `TOKEN=$(login hong@example.com)` 으로 다시 받는다.
 
 ```bash
 curl -s $CUST/me    -H "Authorization: Bearer $TOKEN"    # 8081
 curl -s $ORDER      -H "Authorization: Bearer $TOKEN"    # 8082, []
 
-# 주문한다
+# 주문한다. 상품 번호는 GET /api/products 에 있다. 가격은 보내지 않는다
 ORDER_ID=$(curl -s -X POST $ORDER -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
-  -d '{"productName":"키보드","quantity":2,"unitPrice":45000}' \
+  -d '{"productId":"cb-usbc-240w","quantity":2}' \
   | python -c "import json,sys;print(json.load(sys.stdin)['orderId'])")
 
 curl -s $ORDER/$ORDER_ID -H "Authorization: Bearer $TOKEN"
@@ -331,4 +295,3 @@ curl -s -o /dev/null -w '%{http_code}\n' $ORDER -H "Authorization: Bearer $ADMIN
   서로를 부르지 않는다.
 - **게이트웨이.** 프론트엔드가 세 서비스를 각각 직접 부른다. 그래서 셋 다 각자 CORS 를 밝혀야
   한다. 서비스를 하나 붙일 때마다 그 비용이 어디서 늘어나는지가 `CorsPolicy` 에 보인다.
-- **프론트엔드 화면.** `frontends/portal` 에 주문 화면은 아직 없다.
