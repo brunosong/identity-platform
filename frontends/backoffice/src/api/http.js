@@ -34,22 +34,22 @@ function emit(entry) {
  */
 export async function request(baseUrl, method, path, { body, form, token, query } = {}) {
     const headers = {};
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
-    // 폼 인코딩은 브라우저가 "단순 요청" 으로 쳐서 preflight 가 나가지 않는다.
-    if (form !== undefined) headers['Content-Type'] = 'application/x-www-form-urlencoded';
+    let payload;
+    if (form !== undefined) {
+        // 폼 인코딩은 브라우저가 "단순 요청" 으로 쳐서 preflight 가 나가지 않는다.
+        headers['Content-Type'] = 'application/x-www-form-urlencoded';
+        payload = new URLSearchParams(form);
+    } else if (body !== undefined) {
+        headers['Content-Type'] = 'application/json';
+        payload = JSON.stringify(body);
+    }
     if (token) headers.Authorization = `Bearer ${token}`;
 
     const url = baseUrl + path + (query ? `?${new URLSearchParams(query)}` : '');
 
     let response;
     try {
-        response = await fetch(url, {
-            method,
-            headers,
-            body: form !== undefined
-                ? new URLSearchParams(form)
-                : (body === undefined ? undefined : JSON.stringify(body)),
-        });
+        response = await fetch(url, { method, headers, body: payload });
     } catch (cause) {
         // fetch 자체가 실패하면 서버가 없거나 CORS 에서 막힌 것이다.
         // 브라우저는 둘을 구분해 알려주지 않는다 — 그것이 CORS 의 취지다(정보를 흘리지 않는다).

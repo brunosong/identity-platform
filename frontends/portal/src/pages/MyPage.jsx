@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { jwks, userinfo } from '../api/auth';
+import { decode } from '../api/jwt';
 import { myProfile, saveMyProfile } from '../api/customer';
 import TokenInspector from '../components/TokenInspector';
 import DevPanel from '../components/DevPanel';
@@ -91,14 +92,16 @@ export default function MyPage() {
         setBusy(true);
         const result = await refresh();
         setBusy(false);
-        setNotice(result.ok
-            ? { kind: 'ok', text: '새 토큰을 받았습니다. 아래 만료 시각이 바뀐 것을 보세요.' }
-            : { kind: 'err', text: result.message ?? `재발급 실패 (${result.status})` });
+
+        if (!result.ok) {
+            setNotice({ kind: 'err', text: result.message ?? `재발급 실패 (${result.status})` });
+            return;
+        }
+        setNotice({ kind: 'ok', text: '새 토큰을 받았습니다. 아래 만료 시각이 바뀐 것을 보세요.' });
     }
 
-    const myKid = accessToken
-        ? JSON.parse(atob(accessToken.split('.')[0].replace(/-/g, '+').replace(/_/g, '/'))).kid
-        : null;
+    const myKid = decode(accessToken)?.header.kid;
+    const sameSubject = profile?.customerId === claims?.sub;
 
     return (
         <div className="page">
@@ -163,8 +166,8 @@ export default function MyPage() {
                             <span>customerId</span><code>{profile.customerId}</code>
                             <span>id_token sub</span><code>{claims.sub}</code>
                         </div>
-                        <p className={`field-hint ${profile.customerId === claims.sub ? 'ok-text' : 'warn'}`}>
-                            {profile.customerId === claims.sub
+                        <p className={`field-hint ${sameSubject ? 'ok-text' : 'warn'}`}>
+                            {sameSubject
                                 ? '두 값이 같습니다. customer-service 가 따로 번호를 매기지 않고 auth 가 채번한 값을 그대로 씁니다. 저장 키도 요청이 아니라 토큰의 sub 입니다 - 경로나 본문으로 받으면 남의 식별자를 적어 넣는 것으로 남의 프로필이 열립니다.'
                                 : '두 값이 다릅니다. 뭔가 잘못됐습니다.'}
                         </p>
