@@ -35,8 +35,7 @@ public class AuthenticateWithPasswordService implements EstablishPasswordAuthent
     public AuthenticatedSubject withPassword(PasswordAuthCommand command) {
         Principal principal = authenticationCompletion.establish(authenticated(command));
 
-        return new AuthenticatedSubject(principal.getPrincipalId(),
-                principal.getSubjectId().value(), principal.getRealm());
+        return AuthenticatedSubject.of(principal);
     }
 
     /** 비밀번호를 확인하고 그 자격증명에 매달린 신원을 찾는다. */

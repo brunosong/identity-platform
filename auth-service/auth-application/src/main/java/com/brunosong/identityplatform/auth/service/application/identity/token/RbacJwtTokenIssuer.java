@@ -110,9 +110,8 @@ public class RbacJwtTokenIssuer implements TokenIssuerPort {
 
         RealmSigningKeys.RealmKey key = signingKeys.of(realm);
         String issuer = issuers.of(realm);
-        String access = buildAccess(key, issuer, subjectId, systemId, roles, permissions,
-                accessExpirationMillis);
-        String refresh = buildRefresh(key, issuer, subjectId, chain, refreshExpirationMillis);
+        String access = buildAccess(key, issuer, subjectId, systemId, roles, permissions);
+        String refresh = buildRefresh(key, issuer, subjectId, chain);
         return new TokenPair(access, refresh);
     }
 
@@ -150,17 +149,17 @@ public class RbacJwtTokenIssuer implements TokenIssuerPort {
 
         // access 토큰을 refresh 로 악용하지 못하게 타입을 검증한다.
         if (!"refresh".equals(claims.get("type", String.class))) {
-            throw new AuthenticationFailedException("리프레시 토큰이 유효하지 않습니다.");
+            throw invalidRefreshToken();
         }
         String subjectId = claims.getSubject();
         if (!StringUtils.hasText(subjectId)) {
-            throw new AuthenticationFailedException("리프레시 토큰이 유효하지 않습니다.");
+            throw invalidRefreshToken();
         }
         // 회전이 대조할 값. 이 둘이 없는 토큰은 회전을 붙이기 전에 나간 것이라 더는 받지 않는다.
         String familyId = claims.get("fid", String.class);
         String jti = claims.getId();
         if (!StringUtils.hasText(familyId) || !StringUtils.hasText(jti)) {
-            throw new AuthenticationFailedException("리프레시 토큰이 유효하지 않습니다.");
+            throw invalidRefreshToken();
         }
         return new RefreshedToken(subjectId, familyId, jti);
     }
@@ -180,14 +179,18 @@ public class RbacJwtTokenIssuer implements TokenIssuerPort {
                     .requireIssuer(issuers.of(realm))
                     .build().parseSignedClaims(token).getPayload();
         } catch (JwtException | IllegalArgumentException e) {
-            throw new AuthenticationFailedException("리프레시 토큰이 유효하지 않습니다.");
+            throw invalidRefreshToken();
         }
+    }
+
+    /** 무엇이 어긋났는지 나누지 않는다. 어느 경우든 요청자에게는 같은 말로 끝난다. */
+    private static AuthenticationFailedException invalidRefreshToken() {
+        return new AuthenticationFailedException("리프레시 토큰이 유효하지 않습니다.");
     }
 
     /** access 토큰. 신원과 그 사람의 역할, 서비스별 권한을 싣는다. */
     private String buildAccess(RealmSigningKeys.RealmKey key, String issuer, String subjectId,
-                               String systemId, List<String> roles, Map<String, List<String>> permissions,
-                               long ttlMillis) {
+                               String systemId, List<String> roles, Map<String, List<String>> permissions) {
         long now = System.currentTimeMillis();
         // Keycloak 과 같은 모양이다.
         Map<String, Object> realmAccess = Map.of("roles", roles);
@@ -201,7 +204,7 @@ public class RbacJwtTokenIssuer implements TokenIssuerPort {
                 .claim("realm_access", realmAccess)
                 .claim("resource_access", resourceAccess)
                 .issuedAt(new Date(now))
-                .expiration(new Date(now + ttlMillis));
+                .expiration(new Date(now + accessExpirationMillis));
         return builder.signWith(key.privateKey(), Jwts.SIG.RS256).compact();
     }
 
@@ -229,7 +232,7 @@ public class RbacJwtTokenIssuer implements TokenIssuerPort {
      * 재발급은 이 둘을 저장된 계보와 대조한다({@code RefreshChain}).
      */
     private String buildRefresh(RealmSigningKeys.RealmKey key, String issuer, String subjectId,
-                                RefreshChain chain, long ttlMillis) {
+                                RefreshChain chain) {
         long now = System.currentTimeMillis();
         JwtBuilder builder = Jwts.builder()
                 // 헤더의 typ 으로 access 와 가른다. 표준 JWT 처리기는 typ 이 "JWT"(또는 없음)일 때만
@@ -242,7 +245,7 @@ public class RbacJwtTokenIssuer implements TokenIssuerPort {
                 .id(chain.getCurrentJti())
                 .claim("fid", chain.getFamilyId())
                 .issuedAt(new Date(now))
-                .expiration(new Date(now + ttlMillis));
+                .expiration(new Date(now + refreshExpirationMillis));
         return builder.signWith(key.privateKey(), Jwts.SIG.RS256).compact();
     }
 }

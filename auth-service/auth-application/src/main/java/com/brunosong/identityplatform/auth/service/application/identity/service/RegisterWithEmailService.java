@@ -64,8 +64,7 @@ public class RegisterWithEmailService implements RegisterWithEmailUseCase {
                 .flatMap(account -> principalRepository.findById(account.getPrincipalId()))
                 .orElseGet(() -> createPrincipal(command));
 
-        return new AuthenticatedSubject(principal.getPrincipalId(),
-                principal.getSubjectId().value(), principal.getRealm());
+        return AuthenticatedSubject.of(principal);
     }
 
     /** 신규 신원: subjectId 채번 → 등록 알림 → Principal 과 이메일 계정 저장. */

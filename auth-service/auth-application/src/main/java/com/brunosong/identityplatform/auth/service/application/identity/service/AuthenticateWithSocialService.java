@@ -68,8 +68,7 @@ public class AuthenticateWithSocialService implements EstablishSocialAuthenticat
     @Transactional
     public AuthenticatedSubject withSocial(SocialAuthCommand command) {
         Principal principal = authenticationCompletion.establish(resolve(command));
-        return new AuthenticatedSubject(principal.getPrincipalId(),
-                principal.getSubjectId().value(), principal.getRealm());
+        return AuthenticatedSubject.of(principal);
     }
 
     /** provider 에 신원을 묻고, 그 신원에 해당하는 우리 Principal 을 찾거나 만든다. */

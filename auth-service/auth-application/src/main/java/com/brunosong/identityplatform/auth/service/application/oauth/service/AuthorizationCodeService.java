@@ -112,13 +112,12 @@ public class AuthorizationCodeService implements IssueAuthorizationCodeUseCase,
     private void authenticateClient(ExchangeAuthorizationCodeCommand command) {
         OAuthClient client = clientRepository.findByClientId(command.realm(), command.clientId())
                 .orElseThrow(() -> new InvalidClientException("등록되지 않은 앱입니다: " + command.clientId()));
-        boolean authenticated = client.isConfidential()
-                ? client.authenticates(command.clientSecret())
-                : command.clientSecret() == null;
-        if (!authenticated) {
-            throw new InvalidClientException(client.isConfidential()
-                    ? "시크릿이 맞지 않습니다: " + command.clientId()
-                    : "시크릿이 없는 앱이 시크릿을 냈습니다: " + command.clientId());
+
+        if (client.isConfidential() && !client.authenticates(command.clientSecret())) {
+            throw new InvalidClientException("시크릿이 맞지 않습니다: " + command.clientId());
+        }
+        if (!client.isConfidential() && command.clientSecret() != null) {
+            throw new InvalidClientException("시크릿이 없는 앱이 시크릿을 냈습니다: " + command.clientId());
         }
     }
 }

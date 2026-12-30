@@ -22,7 +22,6 @@ public class RegisteredAuthenticationService implements EstablishRegisteredAuthe
         Principal principal = principalRepository.findById(registered.principalId())
                 .orElseThrow(() -> new IllegalStateException("방금 가입한 신원이 없습니다: " + registered.principalId()));
         Principal established = authenticationCompletion.establish(principal);
-        return new AuthenticatedSubject(established.getPrincipalId(),
-                established.getSubjectId().value(), established.getRealm());
+        return AuthenticatedSubject.of(established);
     }
 }

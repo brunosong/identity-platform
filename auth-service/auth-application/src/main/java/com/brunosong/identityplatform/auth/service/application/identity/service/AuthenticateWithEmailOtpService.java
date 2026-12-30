@@ -45,8 +45,7 @@ public class AuthenticateWithEmailOtpService implements EstablishEmailOtpAuthent
         Principal principal =
                 authenticationCompletion.establish(authenticated(command));
 
-        return new AuthenticatedSubject(principal.getPrincipalId(),
-                principal.getSubjectId().value(), principal.getRealm());
+        return AuthenticatedSubject.of(principal);
     }
 
     private Principal authenticated(EmailOtpAuthCommand command) {

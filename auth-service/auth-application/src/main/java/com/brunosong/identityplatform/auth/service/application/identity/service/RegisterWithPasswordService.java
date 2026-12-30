@@ -90,8 +90,7 @@ public class RegisterWithPasswordService implements RegisterWithPasswordUseCase 
         // 인가 역할(authz)은 등록 이벤트를 받은 realm 별 리스너가 authz_subject_role 에 부여한다.
         // 신원(Principal)은 역할을 소유하지 않는다.
 
-        return new AuthenticatedSubject(principal.getPrincipalId(),
-                principal.getSubjectId().value(), principal.getRealm());
+        return AuthenticatedSubject.of(principal);
     }
 
     /** 신규 신원: subjectId 채번 → 등록 알림 → Principal 과 이메일 계정 저장. */

@@ -53,11 +53,12 @@ public class OAuthClientService implements RegisterOAuthClientUseCase, FindOAuth
         if (clientRepository.exists(client.getClientId())) {
             throw new OAuthClientAlreadyExistsException(client.getClientId());
         }
-        String secret = command.confidential() ? randomSecret() : null;
-        if (secret != null) {
-            client = client.withSecret(secret);
+
+        if (!command.confidential()) {
+            return new RegisteredOAuthClient(clientRepository.save(client), null);
         }
-        return new RegisteredOAuthClient(clientRepository.save(client), secret);
+        String secret = randomSecret();
+        return new RegisteredOAuthClient(clientRepository.save(client.withSecret(secret)), secret);
     }
 
     private static String randomSecret() {
@@ -72,7 +73,7 @@ public class OAuthClientService implements RegisterOAuthClientUseCase, FindOAuth
     }
 
     /**
-     * 등록된 앱의 등록된 주소인가. 로그아웃이 돌려보낼 곳을 고를 때 쓴다.
+     * 등록된 앱의 등록된 주소인가. 로그인을 시작할 때와 로그아웃이 돌려보낼 곳을 고를 때 쓴다.
      *
      * <p>꺼진 앱은 통과시키지 않는다. 로그인을 시작할 수 없는 앱이라면 돌려보낼 이유도 없다.
      */
@@ -99,12 +100,9 @@ public class OAuthClientService implements RegisterOAuthClientUseCase, FindOAuth
                 command.clientId(), command.redirectUri(), command.scope(), command.state(),
                 command.codeChallenge(), command.codeChallengeMethod(), command.nonce());
 
-        clientRepository.findByClientId(command.realm(), request.getClientId())
-                .filter(OAuthClient::isEnabled)
-                .filter(found -> found.allowsRedirect(request.getRedirectUri()))
-                .orElseThrow(() -> new InvalidAuthorizationRequestException(
-                        "등록되지 않은 앱이거나 등록되지 않은 주소입니다."));
-
+        if (!isRegistered(command.realm(), request.getClientId(), request.getRedirectUri())) {
+            throw new InvalidAuthorizationRequestException("등록되지 않은 앱이거나 등록되지 않은 주소입니다.");
+        }
         return request;
     }
 }

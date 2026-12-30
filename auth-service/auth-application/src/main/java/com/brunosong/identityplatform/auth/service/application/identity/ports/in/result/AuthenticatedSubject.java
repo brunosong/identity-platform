@@ -1,5 +1,6 @@
 package com.brunosong.identityplatform.auth.service.application.identity.ports.in.result;
 
+import com.brunosong.identityplatform.auth.service.domain.identity.Principal;
 import com.brunosong.identityplatform.auth.service.domain.identity.valueobject.PrincipalId;
 import com.brunosong.identityplatform.auth.service.domain.shared.Realm;
 
@@ -14,4 +15,10 @@ import com.brunosong.identityplatform.auth.service.domain.shared.Realm;
  * 다시 신원을 찾는 열쇠가 된다.
  */
 public record AuthenticatedSubject(PrincipalId principalId, String subjectId, Realm realm) {
+
+    /** 확인된 신원에서 필요한 값만 옮긴다. */
+    public static AuthenticatedSubject of(Principal principal) {
+        return new AuthenticatedSubject(
+                principal.getPrincipalId(), principal.getSubjectId().value(), principal.getRealm());
+    }
 }

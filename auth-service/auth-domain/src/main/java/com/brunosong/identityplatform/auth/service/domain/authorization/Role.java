@@ -77,8 +77,13 @@ public class Role {
     /** 권한 매핑을 입력 집합으로 교체한다. */
     public void replacePermissions(Collection<Long> permissionIds) {
         this.permissionIds.clear();
-        if (permissionIds != null) {
-            permissionIds.stream().filter(java.util.Objects::nonNull).forEach(this.permissionIds::add);
+        if (permissionIds == null) {
+            return;
+        }
+        for (Long permissionId : permissionIds) {
+            if (permissionId != null) {
+                this.permissionIds.add(permissionId);
+            }
         }
     }
 

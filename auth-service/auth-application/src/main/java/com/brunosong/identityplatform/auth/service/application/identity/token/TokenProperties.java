@@ -59,6 +59,8 @@ public class TokenProperties {
         private String system;
 
         private String kid;
+        private String privateKey;
+        private String publicKey;
 
         public String getSystem() {
             return system;
@@ -67,9 +69,6 @@ public class TokenProperties {
         public void setSystem(String system) {
             this.system = system;
         }
-
-        private String privateKey;
-        private String publicKey;
 
         public String getKid() {
             return kid;

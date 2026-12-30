@@ -88,7 +88,6 @@ public class LoginSessionService implements StartLoginSessionUseCase, FindLoginS
         if (principal.isEmpty()) {
             return Optional.empty();
         }
-        return Optional.of(new AuthenticatedSubject(principal.get().getPrincipalId(),
-                principal.get().getSubjectId().value(), principal.get().getRealm()));
+        return Optional.of(AuthenticatedSubject.of(principal.get()));
     }
 }
